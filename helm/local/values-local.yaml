@@ -62,12 +62,14 @@ qlever:
         sizeLimit: 10Gi
 
   ui:
+    enabled: false
     persistence:
       size: 1Gi
 
 # Dagster reads its configs from S3. These paths must match where
 # helm/local/configs/ is uploaded.
 dagster:
+  enabled: true
   s3:
     bucket: gleaner
   configPath: scheduler/configs/test/
@@ -99,9 +101,17 @@ sparqlgui:
 
 geocodes:
   client:
+    image:
+      pullPolicy: IfNotPresent
     # Empty is fine: the map renders without a base style.
     mapboxApiKey: ""
+  api:
+    image:
+      pullPolicy: IfNotPresent
   notebook:
-    # authMode "service" needs a real GitHub OAuth app. "apikey" boots without
-    # one; the chart still renders the (empty, optional) github secret keys.
+    image:
+      pullPolicy: IfNotPresent
     authMode: apikey
+    github:
+      user: "placeholder-user"
+      token: "placeholder-token"
