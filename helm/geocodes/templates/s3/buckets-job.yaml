@@ -53,4 +53,8 @@ spec:
             - name: AWS_DEFAULT_REGION
               value: us-east-1
             {{- include "geocodes.s3CredentialEnv" (dict "root" . "existingSecret" "" "accessVar" "AWS_ACCESS_KEY_ID" "secretVar" "AWS_SECRET_ACCESS_KEY") | trim | nindent 12 }}
+          {{- with $b.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
 {{- end }}

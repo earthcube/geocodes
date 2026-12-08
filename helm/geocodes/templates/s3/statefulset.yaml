@@ -104,6 +104,10 @@ spec:
             - name: data
               mountPath: /data/admin
               subPath: admin
+          {{- with $.Values.s3.admin.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
         {{- end }}
       {{- with .Values.s3.nodeSelector }}
       nodeSelector:

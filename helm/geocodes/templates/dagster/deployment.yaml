@@ -99,6 +99,10 @@ spec:
                 secretKeyRef:
                   name: {{ $pgSecret }}
                   key: password
+          {{- with $d.postgres.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
       containers:
         - name: dagster-webserver
           image: {{ include "geocodes.image" $d.image }}
@@ -186,6 +190,10 @@ spec:
               until pg_isready -h {{ $pgHost }} -U {{ $d.postgres.user }}; do
                 echo "waiting for postgres"; sleep 2
               done
+          {{- with $d.postgres.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
       containers:
         - name: dagster-daemon
           image: {{ include "geocodes.image" $d.image }}

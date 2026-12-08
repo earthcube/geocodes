@@ -55,6 +55,11 @@
   (dict "name" "GLEANERIO_WORKSPACE_CONFIG_PATH" "value" "/usr/src/app/workspace.yaml")
   (dict "name" "DAGSTER_HOME" "value" "/usr/src/app")
 -}}
+{{- if $d.k8s.resources }}
+{{- /* The runtime gleaner/nabu pods are created by dagster-k8s (not rendered
+     here), so attach their Gatekeeper resource spec via env. */}}
+{{- $env = concat $env (list (dict "name" "GLEANERIO_K8S_RESOURCES" "value" $d.k8s.resources)) }}
+{{- end }}
 {{- range $d.codeServers }}
 {{- $cs := . }}
 {{- $name := include "geocodes.dagster.codeServerName" (dict "root" $ "name" .name) }}

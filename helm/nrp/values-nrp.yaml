@@ -1,0 +1,254 @@
+# nrp.ai (nautilus) overrides for the geocodes chart.
+#
+#   helm install geocodes helm/geocodes -n uiuc-mburnette \
+#     -f helm/nrp/values-nrp.yaml
+#
+# This is layered on top of helm/geocodes/values.yaml (it is NOT a
+# replacement), so it only changes what has to change to run on the nrp.ai
+# shared cluster WITHOUT public DNS, cert-manager, or the Traefik ingress
+# the chart defaults to. Access is via `kubectl port-forward` to the
+# in-cluster Services; nothing here creates Ingress or TLS objects.
+#
+# Running it with port-forward means hostnames are never used, so global.host
+# can stay a placeholder. Set it below if you ever add an ingress later.
+
+# nrp.ai Gatekeeper constraints on this namespace:
+#   1. container-must-have-limits-and-requests
+#      - every container needs cpu AND memory requests AND limits.
+#   2. container-must-meet-memory-and-cpu-ratio
+#      - cpu limit/request ratio <= 1.2 and memory limit/request ratio <= 1.2
+#      (checked by kubectl; anything above emits a warning).
+# So every component below pins limits equal to requests (ratio 1.0) to stay
+# inside both constraints.
+
+### Ingress / TLS ------------------------------------------------------------
+# The chart's only real knobs for ingress are per-component `ingress.enabled`
+# flags plus these globals. Turning off every component ingress and disabling
+# TLS + middleware CRs means ZERO Ingress/Traefik/tls objects are created,
+# which is what a port-forward-only run wants.
+global:
+  # Hostnames are reached through a local host-routing proxy (helm/nrp/proxy.py)
+  # that listens on :4000 and dispatches by Host header to the per-service
+  # forwarded ports. `port` is baked into every URL in the client's facets
+  # config, so it MUST be the proxy's LISTEN_PORT (proxy.py default 4000).
+  host: localhost
+  scheme: http
+  port: "4000"
+  ingress:
+    # No ingress controller objects at all in port-forward mode. The className
+    # is moot since no ingress is created, but keep it harmless.
+    className: nginx
+    annotations: {}
+    tls:
+      enabled: false
+    # Off: we're not creating Ingreses, and there is no Traefik controller on
+    # this cluster to honor Middleware CRs anyway.
+    traefikMiddlewares: false
+
+### S3 object store ----------------------------------------------------------
+s3:
+  # 100Gi default is a lot to claim on a shared cluster before we have data.
+  persistence:
+    size: 20Gi
+  api:
+    ingress:
+      enabled: false
+  admin:
+    # Keep the admin UI available over port-forward (service geocodes-s3:23646).
+    enabled: true
+    ingress:
+      enabled: false
+    # SeaweedFS web admin sidecar (s3/statefulset.yaml admin container).
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+  # post-install bucket-creation Job (s3/buckets-job.yaml aws container).
+  buckets:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+  # Main SeaweedFS container (master+volume+filer+S3 in one).
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+### QLever -------------------------------------------------------------------
+qlever:
+  # One server per graphspace. Only `facetsearch` is defined by default.
+  # The qlever pod will crash-loop until the release .nq files exist in S3
+  # (see the chart README). To validate the rest of the stack first, install
+  # with:
+  #   --set qlever.enabled=false --set sparqlgui.enabled=false \
+  #   --set qlever.ui.enabled=false --set qlever.petrimaps.enabled=false
+  ingress:
+    enabled: false
+  # The qlever main container gets its resources from each project entry
+  # (qlever.projects[].resources) below, NOT from qlever.resources.
+  # sync-data rclone initContainer that pulls release graphs from S3.
+  sync:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 100m
+        memory: 128Mi
+  projects:
+    # NOTE: overriding `projects` replaces the whole list (Helm doesn't merge
+    # list entries), so this entry restates the defaults from values.yaml with
+    # resources added so the Gatekeeper cpu/memory requests+limits constraint
+    # is satisfied. Keep it in sync with helm/geocodes/values.yaml.
+    - name: facetsearch
+      s3Bucket: geocodes
+      s3Path: graphs/latest
+      # Release files are expected at /release/<source>_*.nq
+      sources:
+        - geocodes_examples
+        - geocodes_demo_datasets
+      description: GeoCodes release graph
+      memoryForQueries: 1G
+      cacheMaxSize: 1G
+      timeout: 240s
+      accessToken: ""
+      qleverfile: ""
+      releaseStorage:
+        size: 20Gi
+      indexStorage:
+        sizeLimit: 10Gi
+      resources:
+        requests:
+          cpu: "1"
+          memory: 4Gi
+        limits:
+          cpu: "1"
+          memory: 4Gi
+  ui:
+    enabled: true
+    ingress:
+      enabled: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 100m
+        memory: 256Mi
+  petrimaps:
+    enabled: true
+    ingress:
+      enabled: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 100m
+        memory: 256Mi
+
+### YASGUI / SPARQL UI -------------------------------------------------------
+sparqlgui:
+  enabled: true
+  ingress:
+    enabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 100m
+      memory: 256Mi
+
+### GeoCodes facet app -------------------------------------------------------
+geocodes:
+  client:
+    enabled: true
+    mapboxApiKey: ""            # map renders without a base style
+    ingress:
+      enabled: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 100m
+        memory: 256Mi
+  api:
+    enabled: true
+    # Reach the in-cluster SeaweedFS directly (default). If you point this at
+    # the public host you'll need the fields and a route that isn't set up here.
+    s3:
+      address: ""
+    ingress:
+      enabled: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 100m
+        memory: 256Mi
+  notebook:
+    enabled: true
+    # "apikey" mode needs no GitHub OAuth app; the mknb gist flow uses these two.
+    authMode: apikey
+    github:
+      user: "placeholder-user"
+      token: "placeholder-token"
+    ingress:
+      enabled: false
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 100m
+        memory: 256Mi
+
+### Dagster / headless -------------------------------------------------------
+# Dagster is off by default. When enabled for a real cluster, the gleaner/nabu
+# pods are created AT RUNTIME by dagster-k8s (not rendered by this chart), so
+# this chart cannot attach resource blocks to them. Gatekeeper (nrp) rejects
+# such pods unless every container declares cpu/memory requests+limits, so
+# k8s.resources (read as GLEANERIO_K8S_RESOURCES by the scheduler) supplies
+# them. Limits == requests keeps the cpu/memory limit:request ratio <= 1.2.
+# Tune the sizes to what a single harvest/ingest run needs.
+dagster:
+  enabled: false
+  # k8s.resources applies to the RUNTIME gleaner/nabu pods the launcher spawns,
+  # NOT to the dagster webserver/daemon/code-servers (those use dagster.resources).
+  k8s:
+    resources: '{"requests":{"cpu":"500m","memory":"1Gi"},"limits":{"cpu":"500m","memory":"1Gi"}}'
+  # Gatekeeper requires cpu/memory requests+limits on every container. These
+  # set the dagster control-plane pods (webserver, daemon and code-server
+  # "dagster-grpc" containers).
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 100m
+      memory: 256Mi
+  # Postgres StatefulSet container (and the wait-for-postgres initContainers,
+  # which reuse this block).
+  postgres:
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: 100m
+        memory: 256Mi
+headless:
+  enabled: false

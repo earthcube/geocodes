@@ -424,6 +424,7 @@ dagster:
     s3Secret: ""
     logSidecarImage: docker.io/rclone/rclone:1
     podTimeout: 86400
+    resources: ""
 
   # S3 (GLEANERIO_MINIO_*). SeaweedFS speaks the MinIO API, so the env var
   # names are unchanged. Empty address = the in-cluster SeaweedFS.
