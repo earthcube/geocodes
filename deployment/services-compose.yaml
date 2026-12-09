@@ -91,7 +91,7 @@ services:
 # s3 system, minio
 #########
   s3system:
-    image: cleanstart/minio:latest
+    image: chainguard/minio:latest
 # docker Swarm wants port 9001
     ports:
       - 9000:9000
