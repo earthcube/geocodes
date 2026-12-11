@@ -1,0 +1,7 @@
+# Runtime artifacts for port-forward.sh and proxy.py — never commit these.
+.pf-*.log
+.pf.pid
+.pf.proxy.log
+.pf.proxy.pid
+__pycache__/
+*.pyc
