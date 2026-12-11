@@ -5,7 +5,7 @@ version: '3.9'
 
 networks:
   qlever_network:
-      name: qlever-network-${QLEVER_NET:-base}
+      name: qlever_network_${QLEVER_NET:-base}
       external: true
   traefik_proxy:
       name: traefik_proxy
