@@ -42,6 +42,7 @@ ROUTES = {
     "oss.localhost":             ("127.0.0.1", int(os.environ.get("PF_S3", "17002"))),
     "geocodes.localhost":        ("127.0.0.1", int(os.environ.get("PF_GEOCODES", "17004"))),
     "sparqlui.localhost":        ("127.0.0.1", int(os.environ.get("PF_SPARQLUI", "17006"))),
+    "sched.localhost":           ("127.0.0.1", int(os.environ.get("PF_DAGSTER", "17009"))),
 }
 
 class Handler(http.server.BaseHTTPRequestHandler):

@@ -226,29 +226,54 @@ geocodes:
 # Tune the sizes to what a single harvest/ingest run needs.
 dagster:
   enabled: false
+  # Code-server image carrying the scheduler's gleanerio_k8s resources-spec
+  # logic (commit 0fd3fc6). Rebuilt + pushed to maxzilla2 (see scheduler
+  # repo build/). Without this, the cluster pulls the chart default
+  # nsfearthcube/...:latest which lacks that code and spawns resource-less
+  # gleaner/nabu pods that Gatekeeper rejects.
+  image_code:
+    repository: docker.io/maxzilla2/dagster-gleanerio-workflows
+    tag: resfix-amd64
+    pullPolicy: IfNotPresent
   # k8s.resources applies to the RUNTIME gleaner/nabu pods the launcher spawns,
   # NOT to the dagster webserver/daemon/code-servers (those use dagster.resources).
+  # A real gleaner harvest runs headless Chrome + Nabu indexing, so give it a
+  # real budget (not the old 1Gi, which is too small for a harvest).
   k8s:
-    resources: '{"requests":{"cpu":"500m","memory":"1Gi"},"limits":{"cpu":"500m","memory":"1Gi"}}'
+    resources: '{"requests":{"cpu":"1","memory":"2Gi"},"limits":{"cpu":"1","memory":"2Gi"}}'
   # Gatekeeper requires cpu/memory requests+limits on every container. These
   # set the dagster control-plane pods (webserver, daemon and code-server
-  # "dagster-grpc" containers).
+  # "dagster-grpc" containers). The code servers load the full Gleaner/Nabu +
+  # sensor stack, so 256Mi (the old value) gets OOMKilled on startup; use a
+  # realistic memory budget. Limits == requests keeps the limit/request ratio
+  # at 1.0 (nrp Gatekeeper requires <= 1.2).
   resources:
     requests:
-      cpu: 100m
-      memory: 256Mi
+      cpu: "1"
+      memory: 2Gi
     limits:
-      cpu: 100m
-      memory: 256Mi
+      cpu: "1"
+      memory: 2Gi
   # Postgres StatefulSet container (and the wait-for-postgres initContainers,
-  # which reuse this block).
+  # which reuse this block). Dagster's event log + run storage live here, so
+  # 256Mi (the old value) makes postgres stall under load and drop client
+  # connections ("Connection refused" / readiness timeouts). Give it a real
+  # budget. Limits == requests keeps the Gatekeeper ratio at 1.0.
   postgres:
     resources:
       requests:
-        cpu: 100m
-        memory: 256Mi
+        cpu: 500m
+        memory: 1Gi
       limits:
-        cpu: 100m
-        memory: 256Mi
+        cpu: 500m
+        memory: 1Gi
+  # Graph/engine the scheduler's summary step talks to. The stack runs QLever
+  # (not Blazegraph), so set engine=qlever so release_summarize uses the
+  # self-contained pyoxigraph path instead of trying to instantiate
+  # ManageBlazegraph (which is what failed the run).
+  graph:
+    summarize: false
+    engine: qlever
+    namespace: earthcube
 headless:
   enabled: false

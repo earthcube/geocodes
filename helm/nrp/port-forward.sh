@@ -38,6 +38,7 @@ PFS=(
   "geocodes-sparqlgui       17006:80"                   # sparqlui.localhost
   "geocodes-client          17004:8080"                 # geocodes.localhost (client; /ec/api & /notebook share this host)
   "geocodes-api             17008:3000"                 # API upstream (if needed directly)
+  "geocodes-dagster         17009:3000"                 # sched.localhost -> Dagster GUI
 )
 
 # Use the nautilus context explicitly if set, else run with the current context.
